@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CYBER RUNNER：橫向跑酷挑戰</title>
+    <style>
+        body {
+            background-color: #0b0b10;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        /* ==================== 1. 主視覺開場畫面 ==================== */
+        #welcome-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, #09070f 0%, #151522 50%, #1a001a 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 999;
+            transition: opacity 0.5s ease;
+        }
+
+        .visual-title {
+            font-size: 60px;
+            font-weight: 900;
+            text-transform: uppercase;
+            background: linear-gradient(45deg, #00d2ff, #00fff0, #ff007f);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 5px;
+            letter-spacing: 3px;
+            filter: drop-shadow(0 0 20px rgba(0, 210, 255, 0.4));
+        }
+
+        .visual-subtitle {
+            font-size: 16px;
+            color: #00d2ff;
+            margin-bottom: 20px;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            font-weight: bold;
+            text-shadow: 0 0 10px rgba(0, 210, 255, 0.5);
+        }
+
+        /* 遊戲核心玩法概念動畫 */
+        .preview-animation-container {
+            position: relative;
+            width: 300px;
+            height: 80px;
+            border-bottom: 3px solid #00d2ff;
+            margin-bottom: 25px;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.02);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+            border-radius: 4px;
+        }
+
+        /* 動態跑步小人 */
+        .animated-runner {
+            position: absolute;
+            left: 50px;
+            bottom: 0;
+            width: 20px;
+            height: 30px;
+            background: #00d2ff;
+            border: 2px solid #fff;
+            box-shadow: 0 0 10px #00d2ff;
+            animation: previewRun 0.4s infinite alternate, previewJump 2.5s infinite ease-in-out;
+        }
+
+        /* 飛過來的障礙物與寶石 */
+        .animated-obstacle {
+            position: absolute;
+            bottom: 0;
+            width: 15px;
+            height: 15px;
+            background: #ff007f;
+            animation: previewFlyIn 2.5s infinite linear;
+        }
+
+        .animated-gem {
+            position: absolute;
+            bottom: 45px;
+            width: 12px;
+            height: 12px;
+            background: #f1c40f;
+            transform: rotate(45deg);
+            box-shadow: 0 0 8px #f1c40f;
+            animation: previewFlyIn 2.5s infinite linear;
+            animation-delay: 0.6s;
+        }
+
+        /* 姓名輸入區樣式 */
+        .name-input-container {
+            margin-bottom: 25px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .name-input-container label {
+            font-size: 14px;
+            color: #ff007f;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        #player-name-input {
+            padding: 10px 20px;
+            font-size: 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid #00d2ff;
+            border-radius: 8px;
+            color: #fff;
+            text-align: center;
+            outline: none;
+            transition: all 0.3s ease;
+            width: 200px;
+        }
+
+        #player-name-input:focus {
+            background: rgba(0, 210, 255, 0.1);
+            box-shadow: 0 0 15px rgba(0, 210, 255, 0.5);
+        }
+
+        .enter-btn {
+            padding: 15px 45px;
+            font-size: 20px;
+            font-weight: bold;
+            color: #fff;
+            background: transparent;
+            border: 2px solid #ff007f;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 0 15px rgba(255, 0, 127, 0.3);
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .enter-btn:hover {
+            background: #ff007f;
+            color: #fff;
+            box-shadow: 0 0 30px rgba(255, 0, 127, 0.8);
+            transform: scale(1.05);
+        }
+
+        /* ==================== 2. 核心遊戲介面 ==================== */
+        h1 {
+            margin-bottom: 10px;
+            color: #00d2ff;
+            text-shadow: 0 0 10px rgba(0,210,255,0.5);
+            font-size: 26px;
+            letter-spacing: 2px;
+        }
+
+        #game-container {
+            display: flex;
+            gap: 20px;
+            background: #14141f;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.8);
+            border: 1px solid #252535;
+        }
+
+        #canvas-wrapper {
+            position: relative;
+        }
+
+        canvas {
+            border: 3px solid #00d2ff;
+            background-color: #06060c;
+            display: block;
+            border-radius: 6px;
+            box-shadow: 0 0 15px rgba(0, 210, 255, 0.15);
+        }
+
+        /* 左側資訊欄 */
+        #info-panel {
+            display: flex;
+            flex-direction: column;
+            width: 160px;
+            gap: 8px;
+        }
+
+        /* 右側新版排行榜欄位 */
+        #leaderboard-panel {
+            display: flex;
+            flex-direction: column;
+            width: 180px;
+            background: #090912;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #1c1c2b;
+            border-top: 4px solid #ff007f;
+        }
+
+        #leaderboard-panel h3 {
+            margin: 0 0 10px 0;
+            font-size: 14px;
+            color: #ff007f;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .leaderboard-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            font-size: 13px;
+        }
+
+        .leaderboard-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 4px;
+            border-bottom: 1px solid #151525;
+            color: #ccc;
+        }
+
+        .leaderboard-item:nth-child(1) { color: #f1c40f; font-weight: bold; } /* 第一名金色 */
+        .leaderboard-item:nth-child(2) { color: #e67e22; } /* 第二名橘色 */
+        .leaderboard-item:nth-child(3) { color: #9b59b6; } /* 第三名紫色 */
+
+        .clear-record-btn {
+            background: transparent;
+            border: none;
+            color: #444455;
+            font-size: 10px;
+            cursor: pointer;
+            margin-top: auto;
+            text-align: center;
+            text-decoration: underline;
+        }
+        .clear-record-btn:hover { color: #ff007f; }
+
+        .stat-box {
+            background: #090912;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #1c1c2b;
+            border-left: 5px solid #00d2ff;
+        }
+
+        .stat-box h3 {
+            margin: 0 0 3px 0;
+            font-size: 11px;
+            color: #666680;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat-box p {
+            margin: 0;
+            font-size: 18px;
+            font-weight: bold;
+            color: #fff;
+        }
+
+        #name-box { border-left-color: #a100ff; }
+        #name-box p { color: #cc66ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+
+        #gem-box { border-left-color: #f1c40f; }
+        #gem-box p { color: #f1c40f; text-shadow: 0 0 6px rgba(241,196,15,0.5); }
+
+        .action-btn {
+            padding: 12px;
+            background: #ff007f;
+            border: none;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            width: 160px;
+            margin-top: 10px;
+            box-shadow: 0 4px 0 #b30059;
+        }
+
+        .action-btn:hover {
+            background: #e60072;
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #800040;
+        }
+
+        #overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(6,6,14,0.95);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            border-radius: 6px;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        #overlay h2 {
+            color: #00d2ff;
+            margin-bottom: 15px;
+            white-space: pre-line;
+            font-size: 22px;
+            line-height: 1.5;
+        }
+
+        .controls-tip {
+            margin-top: auto;
+            font-size: 11px;
+            color: #555570;
+            line-height: 1.4;
+        }
+
+        /* ==================== CSS 動畫效果 ==================== */
+        @keyframes previewRun {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(-4px); }
+        }
+        @keyframes previewJump {
+            0%, 40%, 100% { bottom: 0; }
+            60%, 80% { bottom: 40px; }
+        }
+        @keyframes previewFlyIn {
+            0% { left: 320px; }
+            100% { left: -40px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. 開場主視覺畫面（含姓名輸入） -->
+    <div id="welcome-screen">
+        <div class="visual-title">Cyber Runner</div>
+        <div class="visual-subtitle">橫向捲軸・寶石跑酷</div>
+        
+        <!-- 動態玩法預覽 -->
+        <div class="preview-animation-container">
+            <div class="animated-runner"></div>
+            <div class="animated-obstacle"></div>
+            <div class="animated-gem"></div>
+        </div>
+
+        <!-- 姓名輸入欄位 -->
+        <div class="name-input-container">
+            <label for="player-name-input">⚡請輸入您的跑者代號：</label>
+            <input type="text" id="player-name-input" placeholder="PLAYER" maxlength="8" value="PLAYER">
+        </div>
+
+        <button class="enter-btn" onclick="enterGame()">進入系統 START</button>
+    </div>
+
+    <!-- 2. 核心遊戲主體 -->
+    <h1>🏃‍♂️ CYBER RUNNER 💎</h1>
+
+    <div id="game-container">
+        <!-- 左邊：狀態顯示欄 -->
+        <div id="info-panel">
+            <div class="stat-box" id="name-box">
+                <h3>跑者 Runner</h3>
+                <p id="ui-name">PLAYER</p>
+            </div>
+            <div class="stat-box">
+                <h3>分數 Score</h3>
+                <p id="score">0</p>
+            </div>
+            <div class="stat-box">
+                <h3>時間 Time</h3>
+                <p id="time">00:00</p>
+            </div>
+            <div class="stat-box">
+                <h3>關卡 Level</h3>
+                <p id="level">1 / 5</p>
+            </div>
+            <div class="stat-box" id="gem-box">
+                <h3>寶石 Gems</h3>
+                <p id="gems">0 / 4</p>
+            </div>
+            
+            <div class="controls-tip">
+                <strong>操作：</strong>Space 跳躍 / 雙段跳。可踩踏浮空平台。
+            </div>
+        </div>
+
+        <!-- 中間：遊戲畫布區 -->
+        <div id="canvas-wrapper">
+            <canvas id="cyberCanvas" width="700" height="350"></canvas>
+            <div id="overlay" style="display: none;">
+                <h2 id="overlay-text">準備好挑戰了嗎？</h2>
+                <button class="action-btn" id="start-btn" onclick="startGame()">點擊出發</button>
+            </div>
+        </div>
+
+        <!-- 右邊：全新排行榜面板 -->
+        <div id="leaderboard-panel">
+            <h3>🏆 榮譽排行</h3>
+            <ul class="leaderboard-list" id="leaderboard-list">
+                <!-- 由 JavaScript 動態生成排行 -->
+            </ul>
+            <button class="clear-record-btn" onclick="clearLeaderboard()">清除歷史紀錄</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('cyberCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let gameRunning = false;
+        let score = 0;
+        let currentLevel = 1;
+        const maxLevel = 5;
+        let playerName = "PLAYER"; 
+        
+        const gemsRequiredPerLevel = [4, 5, 6, 8, 10];
+        const speedPerLevel = [4.5, 5.0, 5.5, 6.2, 7.0]; 
+
+        let gemsCollected = 0;
+        let gameStartTime = 0;
+        let totalElapsedTime = 0;
+        let timerInterval;
+
+        let obstacles = []; 
+        let platforms = []; 
+        let gems = [];
+        let spawnTimer = 0;
+        let gameFrame = 0;
+
+        const groundY = canvas.height - 40;
+
+        const player = {
+            x: 80,
+            y: 200,
+            width: 26,
+            height: 36,
+            color: '#00d2ff',
+            velocityY: 0,
+            gravity: 0.44,      
+            jumpForce: -10.0,   
+            isGrounded: false,
+            jumpCount: 0,
+            maxJumps: 2
+        };
+
+        // 初始化載入排行榜
+        document.addEventListener("DOMContentLoaded", () => {
+            renderLeaderboard();
+        });
+
+        // 點擊主視覺按鈕進入選單
+        function enterGame() {
+            const inputName = document.getElementById('player-name-input').value.trim();
+            if (inputName !== "") {
+                playerName = inputName;
+            }
+            document.getElementById('ui-name').innerText = playerName;
+
+            const welcome = document.getElementById('welcome-screen');
+            welcome.style.opacity = '0';
+            setTimeout(() => {
+                welcome.style.display = 'none';
+                document.getElementById('overlay').style.display = 'flex';
+                document.getElementById('overlay-text').innerText = `👋 歡迎回來，${playerName}！\n系統已同步完畢，準備好出發了嗎？`;
+            }, 500);
+        }
+
+        function initGame() {
+            score = 0;
+            gemsCollected = 0;
+            currentLevel = 1;
+            obstacles = [];
+            platforms = [];
+            gems = [];
+            spawnTimer = 0;
+            gameFrame = 0;
+            
+            player.y = groundY - player.height;
+            player.velocityY = 0;
+            player.jumpCount = 0;
+            player.isGrounded = true;
+
+            gameStartTime = Date.now();
+            updateUI();
+        }
+
+        function startGame() {
+            document.getElementById('overlay').style.display = 'none';
+            initGame();
+            gameRunning = true;
+            
+            clearInterval(timerInterval);
+            timerInterval = setInterval(updateTimer, 1000);
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        function playerJump() {
+            if (!gameRunning) return;
+            if (player.isGrounded || player.jumpCount < player.maxJumps) {
+                player.velocityY = player.jumpForce;
+                player.isGrounded = false;
+                player.jumpCount++;
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                playerJump();
+            }
+        });
+        canvas.addEventListener('mousedown', () => playerJump());
+
+        function gameLoop() {
+            if (!gameRunning) return;
+
+            gameFrame++;
+            updatePhysics();
+            handleSpawning();
+            checkCollisions();
+            draw();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function updatePhysics() {
+            const currentSpeed = speedPerLevel[currentLevel - 1];
+
+            player.velocityY += player.gravity;
+            player.y += player.velocityY;
+
+            let onPlatform = false;
+
+            if (player.velocityY >= 0) {
+                for (let plat of platforms) {
+                    if (player.x + player.width > plat.x &&
+                        player.x < plat.x + plat.width &&
+                        player.y + player.height >= plat.y &&
+                        player.y + player.height <= plat.y + 12) {
+                        
+                        player.y = plat.y - player.height;
+                        player.velocityY = 0;
+                        player.isGrounded = true;
+                        player.jumpCount = 0;
+                        onPlatform = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!onPlatform && player.y + player.height >= groundY) {
+                player.y = groundY - player.height;
+                player.velocityY = 0;
+                player.isGrounded = true;
+                player.jumpCount = 0;
+            }
+
+            obstacles.forEach(obs => {
+                obs.x -= currentSpeed;
+                if (obs.type === 'drone') {
+                    obs.y += Math.sin(gameFrame * 0.03 + obs.seed) * 1.0;
+                }
+            });
+            platforms.forEach(plat => plat.x -= currentSpeed);
+            gems.forEach(gem => gem.x -= currentSpeed);
+
+            obstacles = obstacles.filter(obs => {
+                if (obs.x + obs.width < 0) {
+                    score += 10;
+                    updateUI();
+                    return false;
+                }
+                return true;
+            });
+            platforms = platforms.filter(plat => plat.x + plat.width > 0);
+            gems = gems.filter(gem => gem.x + gem.width > 0);
+        }
+
+        function handleSpawning() {
+            spawnTimer++;
+            const currentSpeed = speedPerLevel[currentLevel - 1];
+            const spawnInterval = Math.max(75, 120 - currentSpeed * 2);
+
+            if (spawnTimer >= spawnInterval) {
+                spawnTimer = 0;
+                const rand = Math.random();
+
+                if (rand < 0.35) {
+                    obstacles.push({
+                        type: 'spike',
+                        x: canvas.width,
+                        y: groundY - 24,
+                        width: 22,
+                        height: 24,
+                        color: '#ff007f'
+                    });
+                } else if (rand < 0.65) {
+                    const platY = groundY - 70 - (Math.random() * 25);
+                    const platW = 100 + Math.random() * 40;
+                    platforms.push({
+                        x: canvas.width,
+                        y: platY,
+                        width: platW,
+                        height: 14,
+                        color: '#1f1f30'
+                    });
+                    
+                    gems.push({
+                        x: canvas.width + (platW / 2) - 8,
+                        y: platY - 25,
+                        width: 16,
+                        height: 16,
+                        color: '#f1c40f'
+                    });
+                } else {
+                    obstacles.push({
+                        type: 'drone',
+                        x: canvas.width,
+                        y: groundY - 55 - (Math.random() * 35),
+                        width: 24,
+                        height: 18,
+                        color: '#9b59b6',
+                        seed: Math.random() * 100
+                    });
+                }
+
+                if (Math.random() < 0.35) {
+                    gems.push({
+                        x: canvas.width + 120,
+                        y: groundY - 25 - (Math.random() * 75),
+                        width: 16,
+                        height: 16,
+                        color: '#f1c40f'
+                    });
+                }
+            }
+        }
+
+        function checkCollisions() {
+            for (let obs of obstacles) {
+                if (player.x + 6 < obs.x + obs.width &&
+                    player.x + player.width - 6 > obs.x &&
+                    player.y + 6 < obs.y + obs.height &&
+                    player.y + player.height - 2 > obs.y) {
+                    gameOver();
+                    return;
+                }
+            }
+
+            gems.forEach((gem, index) => {
+                if (player.x < gem.x + gem.width &&
+                    player.x + player.width > gem.x &&
+                    player.y < gem.y + gem.height &&
+                    player.y + player.height > gem.y) {
+                    
+                    gems.splice(index, 1);
+                    gemsCollected++;
+                    score += 50;
+                    updateUI();
+                    checkLevelProgress();
+                }
+            });
+        }
+
+        function checkLevelProgress() {
+            let targetGems = gemsRequiredPerLevel[currentLevel - 1];
+            if (gemsCollected >= targetGems) {
+                if (currentLevel < maxLevel) {
+                    currentLevel++;
+                    gemsCollected = 0;
+                    obstacles = [];
+                    platforms = [];
+                    gems = [];
+                    updateUI();
+                    
+                    gameRunning = false;
+                    alert(`⚡ NEXT LEVEL UPGRADE ⚡\n做得好 ${playerName}！即將解鎖第 ${currentLevel} 關！`);
+                    gameRunning = true;
+                    requestAnimationFrame(gameLoop);
+                } else {
+                    gameWin();
+                }
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            ctx.strokeStyle = '#11111a';
+            ctx.lineWidth = 1;
+            for(let i=0; i<canvas.width; i+=50) {
+                ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height); ctx.stroke();
+            }
+
+            ctx.fillStyle = '#0f0f15';
+            ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+            ctx.fillStyle = '#00d2ff'; 
+            ctx.fillRect(0, groundY, canvas.width, 3);
+
+            platforms.forEach(plat => {
+                ctx.fillStyle = plat.color;
+                ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+                ctx.strokeStyle = '#ff007f';
+                ctx.strokeRect(plat.x, plat.y, plat.width, plat.height);
+            });
+
+            obstacles.forEach(obs => {
+                ctx.fillStyle = obs.color;
+                if (obs.type === 'spike') {
+                    ctx.beginPath();
+                    ctx.moveTo(obs.x, obs.y + obs.height);
+                    ctx.lineTo(obs.x + obs.width/2, obs.y);
+                    ctx.lineTo(obs.x + obs.width, obs.y + obs.height);
+                    ctx.closePath();
+                    ctx.fill();
+                } else {
+                    ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+                    ctx.fillStyle = '#00ffff'; 
+                    ctx.fillRect(obs.x + 2, obs.y + obs.height/2 - 2, 4, 4);
+                }
+            });
+
+            gems.forEach(gem => {
+                ctx.fillStyle = gem.color;
+                ctx.save();
+                ctx.translate(gem.x + gem.width/2, gem.y + gem.height/2);
+                ctx.rotate(45 * Math.PI / 180);
+                ctx.fillRect(-gem.width/2, -gem.height/2, gem.width, gem.height);
+                ctx.restore();
+            });
+
+            ctx.fillStyle = player.color;
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(player.x, player.y, player.width, player.height);
+        }
+
+        function updateUI() {
+            document.getElementById('score').innerText = score;
+            document.getElementById('level').innerText = `${currentLevel} / ${maxLevel}`;
+            document.getElementById('gems').innerText = `${gemsCollected} / ${gemsRequiredPerLevel[currentLevel - 1]}`;
+        }
+
+        function updateTimer() {
+            if (!gameRunning) return;
+            totalElapsedTime = Math.floor((Date.now() - gameStartTime) / 1000);
+            let minutes = Math.floor(totalElapsedTime / 60).toString().padStart(2, '0');
+            let seconds = (totalElapsedTime % 60).toString().padStart(2, '0');
+            document.getElementById('time').innerText = `${minutes}:${seconds}`;
+        }
+
+        // ====== 排行榜邏輯核心 ======
+        function saveScore(name, finalScore) {
+            let leaderboard = JSON.parse(localStorage.getItem('cyberRunnerLeaderboard')) || [];
+            // 新增紀錄
+            leaderboard.push({ name: name, score: finalScore, date: new Date().toLocaleDateString() });
+            // 分數從高到低排序
+            leaderboard.sort((a, b) => b.score - a.score);
+            // 只保留前 5 名
+            leaderboard = leaderboard.slice(0, 5);
+            // 存入 localStorage
+            localStorage.setItem('cyberRunnerLeaderboard', JSON.stringify(leaderboard));
+            renderLeaderboard();
+        }
+
+        function renderLeaderboard() {
+            const listEl = document.getElementById('leaderboard-list');
+            let leaderboard = JSON.parse(localStorage.getItem('cyberRunnerLeaderboard')) || [];
+            
+            listEl.innerHTML = '';
+            
+            // 如果還沒有任何紀錄，塞入預設假資料填補視覺效果
+            if (leaderboard.length === 0) {
+                leaderboard = [
+                    { name: 'CYBER_KING', score: 1200 },
+                    { name: 'NEON_RUN', score: 850 },
+                    { name: 'GEM_HUNTER', score: 500 }
+                ];
+            }
+
+            leaderboard.forEach((item, index) => {
+                const li = document.createElement('li');
+                li.className = 'leaderboard-item';
+                li.innerHTML = `<span>${index + 1}. ${item.name}</span> <span>${item.score}</span>`;
+                listEl.appendChild(li);
+            });
+        }
+
+        function clearLeaderboard() {
+            if (confirm("確定要清除所有榮譽榜排行紀錄嗎？")) {
+                localStorage.removeItem('cyberRunnerLeaderboard');
+                renderLeaderboard();
+            }
+        }
+
+        function gameOver() {
+            gameRunning = false;
+            clearInterval(timerInterval);
+            
+            // 儲存至排行榜
+            saveScore(playerName, score);
+
+            document.getElementById('overlay-text').innerText = `💥 連結中斷 💀\n\n【跑者代號】 ${playerName}\n【終止關卡】 第 ${currentLevel} 關\n【最終得分】 ${score} 分`;
+            document.getElementById('start-btn').innerText = '重新同步 (重試)';
+            document.getElementById('overlay').style.display = 'flex';
+        }
+
+        function gameWin() {
+            gameRunning = false;
+            clearInterval(timerInterval);
+
+            // 儲存至排行榜
+            saveScore(playerName, score);
+
+            document.getElementById('overlay-text').innerText = `👑 傳奇誕生！完美通關！\n\n【傳奇跑者】 ${playerName}\n【最終得分】 ${score} 分\n【通關時間】 ${document.getElementById('time').innerText}`;
+            document.getElementById('start-btn').innerText = '再次挑戰';
+            document.getElementById('overlay').style.display = 'flex';
+        }
+    </script>
+</body>
+</html>
